@@ -46,6 +46,8 @@ public sealed class EventLogFailureSource(
         watcher.Enabled = true;
 
         // 2) Retroativo.
+        long lastHistoryRecord = 0;
+        var historyCount = 0;
         var historyQuery = new EventLogQuery("Application", PathType.LogName, BuildXPath(jail.EventIds, since));
         using (var reader = new EventLogReader(historyQuery))
         {
@@ -53,18 +55,42 @@ public sealed class EventLogFailureSource(
             {
                 using (record)
                 {
+                    lastHistoryRecord = Math.Max(lastHistoryRecord, record.RecordId ?? 0);
                     if (TryConvert(record, jail, out var failure))
                     {
+                        historyCount++;
                         yield return failure!;
                     }
                 }
             }
         }
 
-        // TODO: eventos que chegam ao watcher durante a leitura retroativa podem sair duplicados. Deduplicar por RecordId.
+        logger.LogInformation("Leitura retroativa concluída: {Count} falha(s) desde {Since:o}. Monitorando em tempo real.", historyCount, since);
+
+        // Eventos que chegaram ao watcher durante a leitura retroativa já foram emitidos: descarta pelo RecordId.
         await foreach (var failure in channel.Reader.ReadAllAsync(cancellationToken))
         {
+            if (failure.RecordId is { } id && id <= lastHistoryRecord)
+            {
+                continue;
+            }
+
             yield return failure;
+        }
+    }
+
+    /// <summary>XML dos eventos do SQL Server desde <paramref name="since"/>, do mais recente para o mais antigo (usado no selftest).</summary>
+    public static IEnumerable<string> ReadRecentXml(IEnumerable<int> eventIds, DateTimeOffset since, int max)
+    {
+        var query = new EventLogQuery("Application", PathType.LogName, BuildXPath(eventIds, since)) { ReverseDirection = true };
+        using var reader = new EventLogReader(query);
+        var count = 0;
+        for (var record = reader.ReadEvent(); record is not null && count < max; record = reader.ReadEvent(), count++)
+        {
+            using (record)
+            {
+                yield return record.ToXml();
+            }
         }
     }
 
@@ -74,7 +100,9 @@ public sealed class EventLogFailureSource(
         var time = since is null
             ? ""
             : $" and TimeCreated[@SystemTime>='{since.Value.UtcDateTime:yyyy-MM-ddTHH:mm:ss.fffZ}']";
-        return $"*[System[Provider[starts-with(@Name,'MSSQL')] and ({ids}){time}]]";
+        // O XPath do Event Log não suporta starts-with(): filtra só por EventID e tempo,
+        // e o MssqlEventParser descarta eventos cuja origem não começa com "MSSQL".
+        return $"*[System[({ids}){time}]]";
     }
 
     private bool TryConvert(EventRecord record, JailOptions jail, out LoginFailure? failure)

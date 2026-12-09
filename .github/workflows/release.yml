@@ -51,6 +51,8 @@ jobs:
           New-Item -ItemType Directory -Force dist/$name | Out-Null
           Copy-Item publish/Fail2BanMssql.Service.exe, publish/appsettings.json dist/$name/
           Copy-Item installer/install.ps1, README.md, LICENSE dist/$name/
+          New-Item -ItemType Directory -Force dist/$name/docs | Out-Null
+          Copy-Item docs/configuration.md, docs/monitoring.md dist/$name/docs/
           Compress-Archive -Path dist/$name/* -DestinationPath dist/$name.zip
           $hash = (Get-FileHash dist/$name.zip -Algorithm SHA256).Hash.ToLower()
           "$hash  $name.zip" | Out-File -Encoding ascii dist/$name.zip.sha256

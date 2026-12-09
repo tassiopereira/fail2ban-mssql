@@ -10,9 +10,9 @@ public sealed record LoginFailure(
     DateTimeOffset Timestamp,
     IPAddress Address,
     string Login,
-    int? State,
     string Instance,
-    int EventId);
+    int EventId,
+    long? RecordId = null);
 
 /// <summary>Um ban ativo ou histórico.</summary>
 public sealed record BanEntry(
@@ -21,3 +21,10 @@ public sealed record BanEntry(
     DateTimeOffset ExpiresAt,
     int BanCount,
     string Reason);
+
+/// <summary>Por que um ban terminou.</summary>
+public enum UnbanReason
+{
+    Expired,
+    Manual,
+}

@@ -36,8 +36,7 @@ public sealed class WindowsFirewallProvider(
             .Select((chunk, i) => (Name: $"{prefix}{i + 1:000}", Addresses: string.Join(',', chunk)))
             .ToDictionary(r => r.Name, r => r.Addresses);
 
-        var policyType = Type.GetTypeFromProgID("HNetCfg.FwPolicy2", throwOnError: true)!;
-        dynamic policy = Activator.CreateInstance(policyType)!;
+        dynamic policy = GetPolicy();
         dynamic rules = policy.Rules;
 
         var existing = new List<string>();
@@ -61,9 +60,11 @@ public sealed class WindowsFirewallProvider(
             if (existing.Contains(name))
             {
                 dynamic rule = rules.Item(name);
-                if ((string)rule.RemoteAddresses != addresses)
+                // O Windows devolve os endereços com máscara (ex.: 1.2.3.4/255.255.255.255): compara como conjunto.
+                if (!ParseAddresses((string)rule.RemoteAddresses).SetEquals(ParseAddresses(addresses)))
                 {
                     rule.RemoteAddresses = addresses;
+                    logger.LogInformation("Regra atualizada: {Rule}", name);
                 }
 
                 continue;
@@ -93,5 +94,65 @@ public sealed class WindowsFirewallProvider(
         }
 
         return Task.CompletedTask;
+    }
+
+    public Task<IReadOnlySet<IPAddress>> GetBlockedAsync(CancellationToken cancellationToken)
+    {
+        var prefix = $"{options.Value.Firewall.RulePrefix}_Block_";
+        var result = new HashSet<IPAddress>();
+        foreach (dynamic rule in GetPolicy().Rules)
+        {
+            string name = rule.Name;
+            if (name.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                result.UnionWith(ParseAddresses((string)rule.RemoteAddresses));
+            }
+        }
+
+        return Task.FromResult<IReadOnlySet<IPAddress>>(result);
+    }
+
+    /// <summary>Firewall ligado em cada perfil ativo (Domínio, Privado, Público).</summary>
+    public static IReadOnlyList<(string Profile, bool Enabled)> GetActiveProfilesState()
+    {
+        dynamic policy = GetPolicy();
+        int current = policy.CurrentProfileTypes;
+        var result = new List<(string, bool)>();
+        foreach (var (bit, label) in new[] { (1, "Domínio"), (2, "Privado"), (4, "Público") })
+        {
+            if ((current & bit) != 0)
+            {
+                bool enabled = policy.FirewallEnabled[bit];
+                result.Add((label, enabled));
+            }
+        }
+
+        return result;
+    }
+
+    public static HashSet<IPAddress> ParseAddresses(string? remoteAddresses)
+    {
+        var result = new HashSet<IPAddress>();
+        if (string.IsNullOrWhiteSpace(remoteAddresses) || remoteAddresses == "*")
+        {
+            return result;
+        }
+
+        foreach (var part in remoteAddresses.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var slash = part.IndexOf('/');
+            if (IPAddress.TryParse(slash >= 0 ? part[..slash] : part, out var ip))
+            {
+                result.Add(ip);
+            }
+        }
+
+        return result;
+    }
+
+    private static dynamic GetPolicy()
+    {
+        var policyType = Type.GetTypeFromProgID("HNetCfg.FwPolicy2", throwOnError: true)!;
+        return Activator.CreateInstance(policyType)!;
     }
 }

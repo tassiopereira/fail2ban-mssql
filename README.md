@@ -19,7 +19,7 @@ Servidores SQL Server expostos à internet recebem ataques de força bruta const
 
 ```
 Event Log ──► EventLogFailureSource ──► MssqlEventParser ──► FailureTracker ──► BanManager ──► WindowsFirewallProvider
-(18456)       (EventLogWatcher,          (IP, login, state     (janela FindTime,   (BanTime,      (regras agrupadas
+(18456)       (EventLogWatcher,          (IP, login,           (janela FindTime,   (BanTime,      (regras agrupadas
                sem polling)               sem texto traduzido)  MaxRetry por IP)    whitelist,      Fail2BanMssql_Block_NNN)
                                                                                     incremental)
                                                                                         │
@@ -37,9 +37,9 @@ O evento **18456** (falha de login) tem parâmetros estruturados:
 | `Data[0]` | login (`sa`, `admin`...) | não |
 | `Data[1]` | motivo ("Password did not match..." / "A senha não corresponde...") | **sim, ignorado** |
 | `Data[2]` | `[CLIENT: 203.0.113.5]` | o rótulo sim, o IP não |
-| `Binary` | nº do erro, severidade e **state** | não |
+| `Binary` | nº do erro, severidade, servidor e banco | não |
 
-O IP é extraído por regex e validado com `IPAddress.TryParse`, sem depender do literal `CLIENT:`. O *state* (ex.: 5 = login inexistente, 8 = senha errada) vem do campo binário.
+O IP é extraído por regex e validado com `IPAddress.TryParse`, sem depender do literal `CLIENT:`. Conexões locais (`<local machine>`, named pipe) são ignoradas. O *state* do erro não vem no evento do Windows (só no ERRORLOG do SQL Server), então o motivo exato da falha não é usado.
 
 ### Firewall
 
@@ -70,19 +70,34 @@ dotnet publish src/Fail2BanMssql.Service -c Release -r win-x64 --self-contained 
 1. Baixe o `.zip` da **[última release](https://github.com/tassiopereira/fail2ban-mssql/releases/latest)**. O executável é autocontido: não precisa instalar o .NET.
 2. Extraia em uma pasta fixa, por exemplo `C:\fail2ban-mssql`.
 3. Revise o `appsettings.json` (ele vem com `"DryRun": true`).
-4. Em um PowerShell como administrador:
+4. Em um PowerShell como administrador, na pasta extraída:
 
 ```powershell
-.\install.ps1 -BinaryPath .\Fail2BanMssql.Service.exe
+.\Fail2BanMssql.Service.exe selftest   # confere SQL Server, firewall, logs e lê as falhas das últimas 24 h
+.\install.ps1                          # instala e inicia o serviço
+.\Fail2BanMssql.Service.exe status     # estado atual e bans ativos
 ```
 
 Para remover: `.\install.ps1 -Uninstall`.
+
+Comandos do executável: `selftest`, `status`, `ban <ip>`, `unban <ip>`, `version`, `help`.
 
 Cada release traz um arquivo `.sha256` para conferir o download:
 
 ```powershell
 (Get-FileHash .\fail2ban-mssql-*-win-x64.zip -Algorithm SHA256).Hash
 ```
+
+## Logs e monitoramento
+
+Tudo fica em `%ProgramData%\fail2ban-mssql`:
+
+- `logs\fail2ban-mssql-AAAAMMDD.log`: log da aplicação (nível `Information`; use `Debug` para ver cada falha de login).
+- `logs\actions-AAAAMMDD.log`: só bans e unbans, no formato do fail2ban (`NOTICE  [mssql] Ban 203.0.113.5`). JSON opcional.
+- Visualizador de Eventos → *Logs de Aplicativos e Serviços* → **fail2ban-mssql**: ações e alertas com IDs fixos (2001 ban, 2002 unban, 3001 auditoria do SQL desligada...).
+- `status.json`: estado atual, atualizado a cada minuto, com heartbeat a cada 15 min.
+
+Detalhes, IDs de evento e sugestões de alerta em [docs/monitoring.md](docs/monitoring.md).
 
 ## Estrutura
 
@@ -91,8 +106,8 @@ src/
   Fail2BanMssql.Core/       domínio: tracker, ban manager, whitelist, config (sem dependência de Windows)
   Fail2BanMssql.Windows/    Event Log (watcher + parser) e Firewall do Windows (COM)
   Fail2BanMssql.Storage/    SQLite (bans, histórico, reincidência)
-  Fail2BanMssql.Service/    Worker Service (Windows Service)
-  Fail2BanMssql.Cli/        f2b-mssql status | list | ban | unban | test-event  (v0.2)
+  Fail2BanMssql.Service/    Worker Service (Windows Service), logs, monitoramento e comandos (selftest, status, ban, unban)
+  Fail2BanMssql.Cli/        CLI por named pipe (planejado para v0.2)
 tests/
   fixtures/events/          XMLs de eventos 18456 em vários idiomas (contribua com os seus!)
 installer/                  script de instalação do serviço

@@ -1,4 +1,3 @@
-using System.Buffers.Binary;
 using System.Globalization;
 using System.Xml.Linq;
 using Fail2BanMssql.Core.Model;
@@ -14,7 +13,8 @@ namespace Fail2BanMssql.Windows.EventLog;
 ///   Data[0]  = login                        (não traduzido)
 ///   Data[1]  = motivo                       (traduzido: ignorado)
 ///   Data[^1] = "[CLIENT: x.x.x.x]"          (IP extraído por regex + IPAddress.TryParse)
-///   Binary   = nº do erro, severidade, state (Int32 little-endian, nesta ordem)
+///   Binary   = nº do erro e severidade (Int32 little-endian), depois nome do servidor e do banco.
+///              O state do erro NÃO vem no evento (só no ERRORLOG do SQL Server).
 ///
 /// Recebe XML (EventRecord.ToXml()) para poder ser testado com fixtures de vários idiomas.
 /// </summary>
@@ -73,9 +73,11 @@ public static class MssqlEventParser
             timestamp,
             address,
             Login: data.Count > 1 ? data[0] : "",
-            State: TryReadState(eventData.Element(Ns + "Binary")?.Value),
             Instance: InstanceFromProvider(provider),
-            EventId: eventId);
+            EventId: eventId,
+            RecordId: long.TryParse(system.Element(Ns + "EventRecordID")?.Value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var recordId)
+                ? recordId
+                : null);
         return true;
     }
 
@@ -84,24 +86,5 @@ public static class MssqlEventParser
     {
         var dollar = provider.IndexOf('$');
         return dollar >= 0 ? provider[(dollar + 1)..] : provider;
-    }
-
-    /// <summary>Lê o state (3º Int32 little-endian) do campo Binary, em hexadecimal.</summary>
-    public static int? TryReadState(string? binaryHex)
-    {
-        if (string.IsNullOrWhiteSpace(binaryHex) || binaryHex.Length < 24)
-        {
-            return null;
-        }
-
-        try
-        {
-            var bytes = Convert.FromHexString(binaryHex.AsSpan(0, 24));
-            return BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(8, 4));
-        }
-        catch (FormatException)
-        {
-            return null;
-        }
     }
 }

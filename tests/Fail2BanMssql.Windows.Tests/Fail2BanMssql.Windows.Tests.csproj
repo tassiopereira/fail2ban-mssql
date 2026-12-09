@@ -20,6 +20,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Fail2BanMssql.Windows\Fail2BanMssql.Windows.csproj" />
+    <ProjectReference Include="..\..\src\Fail2BanMssql.Service\Fail2BanMssql.Service.csproj" />
   </ItemGroup>
 
   <ItemGroup>

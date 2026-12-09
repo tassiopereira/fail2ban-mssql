@@ -49,7 +49,7 @@ public class FailureTrackerTests
     private static readonly DateTimeOffset T0 = new(2026, 12, 9, 0, 0, 0, TimeSpan.Zero);
 
     private static LoginFailure Fail(int seconds, string login = "user") =>
-        new(T0.AddSeconds(seconds), Ip, login, 8, "MSSQLSERVER", 18456);
+        new(T0.AddSeconds(seconds), Ip, login, "MSSQLSERVER", 18456);
 
     [Fact]
     public void Bans_after_max_retry_within_find_time_even_with_different_logins()

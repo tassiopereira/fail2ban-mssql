@@ -1,0 +1,5 @@
+<Event xmlns='http://schemas.microsoft.com/win/2004/08/events/event'>
+  <!-- REAL: SQL Server em pt-BR, exportado em 2026-12-09 (login inexistente, conexão local). Só o nome do computador foi trocado por SRV01, inclusive no Binary. -->
+  <System><Provider Name='MSSQLSERVER'/><EventID Qualifiers='49152'>18456</EventID><Version>0</Version><Level>0</Level><Task>4</Task><Opcode>0</Opcode><Keywords>0x90000000000000</Keywords><TimeCreated SystemTime='2026-12-09T12:51:17.2493899Z'/><EventRecordID>177947</EventRecordID><Correlation/><Execution ProcessID='1616' ThreadID='0'/><Channel>Application</Channel><Computer>SRV01</Computer><Security/></System>
+  <EventData><Data>f2b_selftest_user</Data><Data> Motivo: não foi possível localizar um logon correspondente ao nome fornecido.</Data><Data> [CLIENT: &lt;local machine&gt;]</Data><Binary>184800000E00000006000000530052005600300031000000070000006D00610073007400650072000000</Binary></EventData>
+</Event>

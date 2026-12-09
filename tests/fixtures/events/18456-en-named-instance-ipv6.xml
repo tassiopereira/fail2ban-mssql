@@ -12,6 +12,6 @@
     <Data>admin</Data>
     <Data> Reason: Could not find a login matching the name provided.</Data>
     <Data> [CLIENT: 2001:db8::42]</Data>
-    <Binary>184800000E00000005000000</Binary>
+    <Binary>184800000E00000006000000530052005600300031000000070000006D00610073007400650072000000</Binary>
   </EventData>
 </Event>

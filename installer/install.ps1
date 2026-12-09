@@ -1,15 +1,21 @@
-#Requires -RunAsAdministrator
+﻿#Requires -RunAsAdministrator
 <#
 .SYNOPSIS
     Instala (ou reinstala) o fail2ban-mssql como serviço do Windows.
+.DESCRIPTION
+    Roda o selftest (que também cria o log "fail2ban-mssql" no Visualizador de Eventos),
+    registra o serviço com reinício automático em caso de falha e o inicia.
+.EXAMPLE
+    .\install.ps1
 .EXAMPLE
     .\install.ps1 -BinaryPath C:\fail2ban-mssql\Fail2BanMssql.Service.exe
 .EXAMPLE
     .\install.ps1 -Uninstall
 #>
 param(
-    [string]$BinaryPath,
+    [string]$BinaryPath = (Join-Path $PSScriptRoot 'Fail2BanMssql.Service.exe'),
     [string]$ServiceName = 'fail2ban-mssql',
+    [switch]$SkipSelfTest,
     [switch]$Uninstall
 )
 
@@ -23,16 +29,26 @@ if ($existing) {
 }
 
 if ($Uninstall) {
-    Write-Host "As regras do firewall com o prefixo configurado continuam ativas. Remova-as com:"
+    Write-Host ""
+    Write-Host "As regras do firewall continuam ativas. Para removê-las:"
     Write-Host "  Get-NetFirewallRule -DisplayName 'Fail2BanMssql_Block_*' | Remove-NetFirewallRule"
+    Write-Host "Logs, banco e status ficam em $env:ProgramData\fail2ban-mssql. Para remover o log do Visualizador de Eventos:"
+    Write-Host "  Remove-EventLog -LogName 'fail2ban-mssql'"
     return
 }
 
-if (-not $BinaryPath -or -not (Test-Path $BinaryPath)) {
-    throw "Informe -BinaryPath com o caminho do Fail2BanMssql.Service.exe."
+if (-not (Test-Path $BinaryPath)) {
+    throw "Executável não encontrado: $BinaryPath. Informe -BinaryPath."
+}
+$fullPath = (Resolve-Path $BinaryPath).Path
+
+if (-not $SkipSelfTest) {
+    & $fullPath selftest
+    if ($LASTEXITCODE -ne 0) {
+        throw "O selftest encontrou falhas. Corrija e rode de novo (ou use -SkipSelfTest para instalar mesmo assim)."
+    }
 }
 
-$fullPath = (Resolve-Path $BinaryPath).Path
 New-Service -Name $ServiceName `
     -BinaryPathName "`"$fullPath`"" `
     -DisplayName 'fail2ban-mssql' `
@@ -43,4 +59,9 @@ New-Service -Name $ServiceName `
 sc.exe failure $ServiceName reset= 86400 actions= restart/60000/restart/60000/restart/60000 | Out-Null
 
 Start-Service -Name $ServiceName
-Write-Host "Serviço '$ServiceName' instalado e iniciado. Lembre-se de revisar DryRun no appsettings.json."
+Write-Host ""
+Write-Host "Serviço '$ServiceName' instalado e iniciado."
+Write-Host "  Status:  & '$fullPath' status"
+Write-Host "  Logs:    $env:ProgramData\fail2ban-mssql\logs"
+Write-Host "  Eventos: Visualizador de Eventos > Logs de Aplicativos e Serviços > fail2ban-mssql"
+Write-Host "Revise 'DryRun' no appsettings.json: enquanto for true, nada é bloqueado."
