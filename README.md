@@ -1,5 +1,8 @@
 # fail2ban-mssql
 
+[![build](https://github.com/tassiopereira/fail2ban-mssql/actions/workflows/build.yml/badge.svg)](https://github.com/tassiopereira/fail2ban-mssql/actions/workflows/build.yml)
+[![release](https://img.shields.io/github/v/release/tassiopereira/fail2ban-mssql?include_prereleases)](https://github.com/tassiopereira/fail2ban-mssql/releases/latest)
+
 Serviço Windows que monitora tentativas de login com falha no **SQL Server** e bloqueia automaticamente o IP de origem no **Firewall do Windows**, liberando o acesso depois de um tempo, no estilo do [fail2ban](https://github.com/fail2ban/fail2ban).
 
 > Projeto independente, sem relação com o fail2ban original. Status: **em desenvolvimento (pré v0.1)**.
@@ -64,8 +67,21 @@ dotnet publish src/Fail2BanMssql.Service -c Release -r win-x64 --self-contained 
 
 ## Instalação
 
+1. Baixe o `.zip` da **[última release](https://github.com/tassiopereira/fail2ban-mssql/releases/latest)**. O executável é autocontido: não precisa instalar o .NET.
+2. Extraia em uma pasta fixa, por exemplo `C:\fail2ban-mssql`.
+3. Revise o `appsettings.json` (ele vem com `"DryRun": true`).
+4. Em um PowerShell como administrador:
+
 ```powershell
-.\installer\install.ps1 -BinaryPath C:\caminho\Fail2BanMssql.Service.exe
+.\install.ps1 -BinaryPath .\Fail2BanMssql.Service.exe
+```
+
+Para remover: `.\install.ps1 -Uninstall`.
+
+Cada release traz um arquivo `.sha256` para conferir o download:
+
+```powershell
+(Get-FileHash .\fail2ban-mssql-*-win-x64.zip -Algorithm SHA256).Hash
 ```
 
 ## Estrutura

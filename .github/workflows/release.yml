@@ -1,0 +1,71 @@
+name: release
+
+# Dispara ao fazer push de uma tag de versão, ex.: git tag v0.1.0 && git push origin v0.1.0
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Versão a partir da tag
+        id: version
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart('v')
+          "version=$version" >> $env:GITHUB_OUTPUT
+          # Tags com sufixo (ex.: v0.1.0-beta.1) viram pre-release.
+          "prerelease=$($version.Contains('-').ToString().ToLower())" >> $env:GITHUB_OUTPUT
+
+      - name: Testes
+        run: dotnet test -c Release
+
+      - name: Publicar executável único (win-x64, self-contained)
+        run: >
+          dotnet publish src/Fail2BanMssql.Service
+          -c Release -r win-x64 --self-contained
+          -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true
+          -p:DebugType=none
+          -p:Version=${{ steps.version.outputs.version }}
+          -o publish
+
+      - name: Empacotar zip
+        id: package
+        shell: pwsh
+        run: |
+          $name = "fail2ban-mssql-${{ steps.version.outputs.version }}-win-x64"
+          New-Item -ItemType Directory -Force dist/$name | Out-Null
+          Copy-Item publish/Fail2BanMssql.Service.exe, publish/appsettings.json dist/$name/
+          Copy-Item installer/install.ps1, README.md, LICENSE dist/$name/
+          Compress-Archive -Path dist/$name/* -DestinationPath dist/$name.zip
+          $hash = (Get-FileHash dist/$name.zip -Algorithm SHA256).Hash.ToLower()
+          "$hash  $name.zip" | Out-File -Encoding ascii dist/$name.zip.sha256
+          "zip=dist/$name.zip" >> $env:GITHUB_OUTPUT
+
+      - name: Criar GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ghArgs = @(
+            'release', 'create', '${{ github.ref_name }}',
+            '${{ steps.package.outputs.zip }}', '${{ steps.package.outputs.zip }}.sha256',
+            '--title', 'fail2ban-mssql ${{ github.ref_name }}',
+            '--generate-notes', '--verify-tag'
+          )
+          if ('${{ steps.version.outputs.prerelease }}' -eq 'true') { $ghArgs += '--prerelease' }
+          gh @ghArgs

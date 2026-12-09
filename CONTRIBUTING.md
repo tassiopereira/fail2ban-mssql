@@ -28,3 +28,15 @@ Pelo PowerShell:
 ```powershell
 Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 18456 } -MaxEvents 1 | ForEach-Object { $_.ToXml() }
 ```
+
+## Publicando uma versão (mantenedores)
+
+1. Atualize `docs/roadmap.md` e, se quiser, a `<Version>` em `Directory.Build.props` (a versão da tag tem prioridade no build).
+2. Crie e envie a tag:
+
+```powershell
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+O workflow `.github/workflows/release.yml` roda os testes, publica o executável único win-x64 e cria a GitHub Release com o `.zip` e o `.sha256`. Tags com sufixo (ex.: `v0.1.0-beta.1`) viram pre-release.
