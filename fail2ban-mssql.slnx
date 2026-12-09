@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Fail2BanMssql.Cli/Fail2BanMssql.Cli.csproj" />
+    <Project Path="src/Fail2BanMssql.Core/Fail2BanMssql.Core.csproj" />
+    <Project Path="src/Fail2BanMssql.Service/Fail2BanMssql.Service.csproj" />
+    <Project Path="src/Fail2BanMssql.Storage/Fail2BanMssql.Storage.csproj" />
+    <Project Path="src/Fail2BanMssql.Windows/Fail2BanMssql.Windows.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Fail2BanMssql.Core.Tests/Fail2BanMssql.Core.Tests.csproj" />
+    <Project Path="tests/Fail2BanMssql.Windows.Tests/Fail2BanMssql.Windows.Tests.csproj" />
+  </Folder>
+</Solution>

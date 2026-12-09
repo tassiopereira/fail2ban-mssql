@@ -1,0 +1,17 @@
+<Event xmlns="http://schemas.microsoft.com/win/2004/08/events/event">
+  <!-- Fixture SINTÉTICA, montada no formato do evento real. Substituir por exportações reais (veja CONTRIBUTING.md). -->
+  <System>
+    <Provider Name="MSSQL$SQLEXPRESS" />
+    <EventID Qualifiers="49152">18456</EventID>
+    <TimeCreated SystemTime="2026-12-09T04:01:00.0000000Z" />
+    <EventRecordID>1002</EventRecordID>
+    <Channel>Application</Channel>
+    <Computer>SRV01</Computer>
+  </System>
+  <EventData>
+    <Data>admin</Data>
+    <Data> Reason: Could not find a login matching the name provided.</Data>
+    <Data> [CLIENT: 2001:db8::42]</Data>
+    <Binary>184800000E00000005000000</Binary>
+  </EventData>
+</Event>
